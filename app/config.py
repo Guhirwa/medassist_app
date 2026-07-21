@@ -27,7 +27,7 @@ class Settings:
         model_name (str): Claude model identifier to use for completions.
             Defaults to "claude-haiku-4-5" if unset.
         max_tokens (int): Max tokens to request per completion. Defaults
-            to 1024 if unset.
+            to 5000 if unset.
 
     Raises:
         RuntimeError: If ``ANTHROPIC_API_KEY`` is not set in the
