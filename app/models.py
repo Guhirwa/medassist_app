@@ -1,8 +1,7 @@
 """Pydantic request/response schemas.
 
-Defines the API-facing data shapes for session management endpoints.
-Chat request/response schemas belong to a later phase, once the /chat
-endpoint is built.
+Defines the API-facing data shapes for session management and chat
+endpoints.
 """
 
 from typing import Any, Dict, List
@@ -34,3 +33,30 @@ class HistoryResponse(BaseModel):
 
     session_id: str
     history: List[Dict[str, Any]]
+
+
+class ChatRequest(BaseModel):
+    """Request body for sending a chat message within a session.
+
+    Attributes:
+        session_id (str): The session_id to send the message to.
+        message (str): The user's message text.
+    """
+
+    session_id: str
+    message: str
+
+
+class ChatResponse(BaseModel):
+    """Response returned after Claude replies to a chat message.
+
+    Attributes:
+        session_id (str): The session_id the reply belongs to.
+        reply (str): The assistant's reply text.
+        turn_count (int): The session's updated turn_count after this
+            exchange.
+    """
+
+    session_id: str
+    reply: str
+    turn_count: int

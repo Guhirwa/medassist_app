@@ -1,19 +1,15 @@
 """FastAPI application entrypoint.
 
-Creates the FastAPI app instance, initializes the Anthropic client from
-``app.config.settings``, and defines the health check and session
-management endpoints. The /chat endpoint and system prompt logic are
-added in a later phase.
+Creates the FastAPI app instance and defines the health check, session
+management, and chat endpoints. Anthropic API call logic lives in
+app.chat_service, kept separate from this HTTP layer.
 """
 
-from anthropic import Anthropic
 from fastapi import FastAPI, HTTPException
 
-from app.config import settings
-from app.models import HistoryResponse, NewSessionResponse
+from app.chat_service import ChatServiceError, send_message
+from app.models import ChatRequest, ChatResponse, HistoryResponse, NewSessionResponse
 from app.session_store import SessionNotFoundError, session_store
-
-client = Anthropic(api_key=settings.anthropic_api_key)
 
 app = FastAPI(title="MedAssist")
 
@@ -83,3 +79,30 @@ def delete_session(session_id: str):
     except SessionNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"session_id": session_id, "message": "Session reset."}
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest):
+    """Send a chat message within a session and get Claude's reply.
+
+    Parameters:
+        request (ChatRequest): The target session_id and the user's
+            message text.
+
+    Returns:
+        ChatResponse: The session_id, Claude's reply text, and the
+        session's updated turn_count.
+
+    Raises:
+        HTTPException: 404 if no session exists with this session_id.
+        HTTPException: 502 if the Anthropic API call fails.
+    """
+    try:
+        reply, turn_count = send_message(request.session_id, request.message)
+    except SessionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ChatServiceError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return ChatResponse(
+        session_id=request.session_id, reply=reply, turn_count=turn_count
+    )
