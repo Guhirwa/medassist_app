@@ -49,9 +49,9 @@ def send_message(session_id: str, user_message: str):
     appends the assistant's reply to history, and returns the reply
     alongside the session's updated turn_count.
 
-    If the Anthropic call fails, the user message appended at the start
-    of this call is rolled back, leaving the session exactly as it was
-    before the call.
+    If the Anthropic call fails, or succeeds but yields no text content,
+    the user message appended at the start of this call is rolled back,
+    leaving the session exactly as it was before the call.
 
     Parameters:
         session_id (str): The session_id to send the message within.
@@ -64,7 +64,8 @@ def send_message(session_id: str, user_message: str):
     Raises:
         SessionNotFoundError: If no session exists with this session_id
             (propagated from app.session_store).
-        ChatServiceError: If the Anthropic API call fails.
+        ChatServiceError: If the Anthropic API call fails, or if it
+            succeeds but the response contains no text content.
     """
     session_store.append_message(session_id, "user", user_message)
     session = session_store.get_session(session_id)
@@ -84,6 +85,14 @@ def send_message(session_id: str, user_message: str):
     reply_text = "".join(
         block.text for block in response.content if block.type == "text"
     )
+
+    if not reply_text:
+        session["messages"].pop()
+        session["turn_count"] -= 1
+        raise ChatServiceError(
+            session_id,
+            ValueError("Claude response contained no text content"),
+        )
 
     session_store.append_message(session_id, "assistant", reply_text)
     updated_session = session_store.get_session(session_id)
